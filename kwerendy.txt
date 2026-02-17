@@ -1,0 +1,217 @@
+-- ======================================================
+-- 1. TABELE NIEZALEŻNE (SŁOWNIKI)
+-- ======================================================
+
+CREATE TABLE sale (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    numer INT NOT NULL
+);
+
+CREATE TABLE stanowisko (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nazwa NVARCHAR(100) NOT NULL
+);
+
+CREATE TABLE menu_kategorie (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nazwa NVARCHAR(100) NOT NULL
+);
+
+CREATE TABLE dostawcy (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nazwa NVARCHAR(255) NOT NULL,
+    telefon NVARCHAR(20)
+);
+
+CREATE TABLE eventy (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nazwa NVARCHAR(255) NOT NULL,
+    data DATETIME NOT NULL
+);
+
+-- ======================================================
+-- 2. TABELE Z KLUCZAMI OBCYMI (STRUKTURA LOKALU I MENU)
+-- ======================================================
+
+CREATE TABLE stolik (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    numer INT NOT NULL,
+    liczba_miejsc INT NOT NULL,
+    sala_id INT,
+    CONSTRAINT FK_Stolik_Sale FOREIGN KEY (sala_id) REFERENCES sale(id)
+);
+
+CREATE TABLE pracownicy (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    imie NVARCHAR(100) NOT NULL,
+    nazwisko NVARCHAR(100) NOT NULL,
+    stanowisko_id INT,
+    CONSTRAINT FK_Pracownicy_Stanowisko FOREIGN KEY (stanowisko_id) REFERENCES stanowisko(id)
+);
+
+CREATE TABLE dania (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nazwa NVARCHAR(255) NOT NULL,
+    cena DECIMAL(10, 2) NOT NULL
+);
+
+-- TABELA POŚREDNICZĄCA (Relacja wiele-do-wielu: Dania <-> Kategorie)
+CREATE TABLE dania_kategorie_relacja (
+    danie_id INT NOT NULL,
+    kategoria_id INT NOT NULL,
+    PRIMARY KEY (danie_id, kategoria_id),
+    CONSTRAINT FK_Rel_Dania FOREIGN KEY (danie_id) REFERENCES dania(id),
+    CONSTRAINT FK_Rel_Kategorie FOREIGN KEY (kategoria_id) REFERENCES menu_kategorie(id)
+);
+
+CREATE TABLE receptury (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    opis NVARCHAR(MAX),
+    danie_id INT,
+    CONSTRAINT FK_Receptury_Dania FOREIGN KEY (danie_id) REFERENCES dania(id)
+);
+
+CREATE TABLE skladniki (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    nazwa NVARCHAR(255) NOT NULL,
+    danie_id INT,
+    CONSTRAINT FK_Skladniki_Dania FOREIGN KEY (danie_id) REFERENCES dania(id)
+);
+
+-- ======================================================
+-- 3. TABELE TRANSAKCYJNE (ZAMÓWIENIA I LOGISTYKA)
+-- ======================================================
+
+CREATE TABLE zamowienia (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    pracownik_id INT,
+    data DATETIME DEFAULT GETDATE(),
+    stolik_id INT,
+    CONSTRAINT FK_Zamowienia_Pracownicy FOREIGN KEY (pracownik_id) REFERENCES pracownicy(id),
+    CONSTRAINT FK_Zamowienia_Stolik FOREIGN KEY (stolik_id) REFERENCES stolik(id)
+);
+
+CREATE TABLE pozycje_zamowienia (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    zamowienie_id INT,
+    danie_id INT,
+    ilosc INT NOT NULL,
+    CONSTRAINT FK_Pozycje_Zamowienie FOREIGN KEY (zamowienie_id) REFERENCES zamowienia(id),
+    CONSTRAINT FK_Pozycje_Dania FOREIGN KEY (danie_id) REFERENCES dania(id)
+);
+
+CREATE TABLE platnosci (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    zamowienie_id INT,
+    forma_platnosci NVARCHAR(50),
+    kwota DECIMAL(10, 2),
+    CONSTRAINT FK_Platnosci_Zamowienia FOREIGN KEY (zamowienie_id) REFERENCES zamowienia(id)
+);
+
+CREATE TABLE reklamacje (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    opis NVARCHAR(MAX),
+    data DATETIME DEFAULT GETDATE(),
+    zamowienie_id INT,
+    CONSTRAINT FK_Reklamacje_Zamowienia FOREIGN KEY (zamowienie_id) REFERENCES zamowienia(id)
+);
+
+CREATE TABLE opinie (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    ocena INT CHECK (ocena BETWEEN 1 AND 5),
+    komentarz NVARCHAR(MAX),
+    zamowienie_id INT,
+    CONSTRAINT FK_Opinie_Zamowienia FOREIGN KEY (zamowienie_id) REFERENCES zamowienia(id)
+);
+
+CREATE TABLE rezerwacje (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    numer_rezerwacji INT NOT NULL,
+    stolik_id INT,
+    data DATETIME NOT NULL,
+    CONSTRAINT FK_Rezerwacje_Stolik FOREIGN KEY (stolik_id) REFERENCES stolik(id)
+);
+
+CREATE TABLE dostawy (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    dostawca_id INT,
+    data DATETIME DEFAULT GETDATE(),
+    CONSTRAINT FK_Dostawy_Dostawcy FOREIGN KEY (dostawca_id) REFERENCES dostawcy(id)
+);
+
+CREATE TABLE zaopatrzenie (
+    id INT PRIMARY KEY IDENTITY(1,1),
+    produkt NVARCHAR(255) NOT NULL,
+    ilosc INT NOT NULL,
+    dostawa_id INT,
+    CONSTRAINT FK_Zaopatrzenie_Dostawy FOREIGN KEY (dostawa_id) REFERENCES dostawy(id)
+);
+
+=====================================================
+
+
+-- SALE
+INSERT INTO sale (numer) VALUES (1), (2), (3);
+
+-- STANOWISKA
+INSERT INTO stanowisko (nazwa) VALUES ('Manager'), ('Kelner'), ('Kucharz'), ('Barman');
+
+-- KATEGORIE MENU
+INSERT INTO menu_kategorie (nazwa) VALUES ('Przystawki'), ('Dania Główne'), ('Desery'), ('Napoje'), ('Bestsellery');
+
+-- DOSTAWCY
+INSERT INTO dostawcy (nazwa, telefon) VALUES ('Hurtownia Rolnik', '123456789'), ('Global Drink', '987654321');
+
+-- EVENTY
+INSERT INTO eventy (nazwa, data) VALUES ('Wieczór Jazzowy', '2026-02-14 19:00:00'), ('Mecz Finałowy', '2026-06-10 20:30:00');
+
+-- PRACOWNICY
+INSERT INTO pracownicy (imie, nazwisko, stanowisko_id) VALUES 
+('Jan', 'Kowalski', 1), 
+('Anna', 'Nowak', 2), 
+('Piotr', 'Wiśniewski', 2);
+
+-- STOLIKI
+INSERT INTO stolik (numer, liczba_miejsc, sala_id) VALUES 
+(1, 2, 1), (2, 4, 1), (3, 6, 2), (10, 8, 3);
+
+-- DANIA
+INSERT INTO dania (nazwa, cena) VALUES 
+('Tatar Wołowy', 45.00), 
+('Burger Wołowy', 38.00), 
+('Sernik', 22.00), 
+('Lemonada', 15.00);
+
+-- PRZYPISANIE DO KATEGORII (Tabela pośrednicząca)
+-- Burger jest w "Dania Główne" (2) i "Bestsellery" (5)
+INSERT INTO dania_kategorie_relacja (danie_id, kategoria_id) VALUES (1, 1), (2, 2), (2, 5), (3, 3), (4, 4);
+
+-- RECEPTURY I SKŁADNIKI
+INSERT INTO receptury (opis, danie_id) VALUES ('Siekana polędwica z dodatkami', 1);
+INSERT INTO skladniki (nazwa, danie_id) VALUES ('Polędwica', 1), ('Jajko', 1), ('Mięso wołowe', 2), ('Bułka', 2);
+
+-- ZAMÓWIENIA
+INSERT INTO zamowienia (pracownik_id, data, stolik_id) VALUES (2, '2026-01-30 14:00:00', 1), (3, '2026-01-30 15:30:00', 2);
+
+-- POZYCJE ZAMÓWIENIA
+INSERT INTO pozycje_zamowienia (zamowienie_id, danie_id, ilosc) VALUES (1, 1, 1), (1, 4, 2), (2, 2, 2);
+
+-- PŁATNOŚCI
+INSERT INTO platnosci (zamowienie_id, forma_platnosci, kwota) VALUES (1, 'Karta', 75.00), (2, 'Gotówka', 76.00);
+
+-- OPINIE I REKLAMACJE
+INSERT INTO opinie (ocena, komentarz, zamowienie_id) VALUES (5, 'Pyszne jedzenie!', 1);
+INSERT INTO reklamacje (opis, zamowienie_id) VALUES ('Zbyt zimny burger', 2);
+
+-- DOSTAWY I ZAOPATRZENIE
+INSERT INTO dostawy (dostawca_id, data) VALUES (1, '2026-01-30 08:00:00');
+INSERT INTO zaopatrzenie (produkt, ilosc, dostawa_id) VALUES ('Wołowina kg', 10, 1), ('Bułki szt', 50, 1);
+
+-- REZERWACJE
+INSERT INTO rezerwacje (numer_rezerwacji, stolik_id, data) VALUES (101, 3, '2026-02-01 18:00:00');
+
+SELECT d.nazwa AS Potrawa, mk.nazwa AS Kategoria
+FROM dania d
+JOIN dania_kategorie_relacja dkr ON d.id = dkr.danie_id
+JOIN menu_kategorie mk ON dkr.kategoria_id = mk.id
+WHERE d.nazwa = 'Burger Wołowy';
